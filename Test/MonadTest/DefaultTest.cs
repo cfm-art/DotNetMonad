@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Xunit;
 using CfmArt.Functional;
 
@@ -33,19 +34,19 @@ public class DefaultTest
     }
 
     [Fact]
-    public void Test_DefaultMaybeTask()
+    public async Task Test_DefaultMaybeTask()
     {
         var b = default(MaybeTask<int>);
-        var o = b.Awaitor.Result;
+        var o = await b.Awaitor;
         Assert.False(o.HasValue);
     }
 
 
     [Fact]
-    public void Test_DefaultStateTask()
+    public async Task Test_DefaultStateTask()
     {
         var b = default(StateTask<int>);
-        var o = b.Awaitor.Result;
+        var o = await b.Awaitor;
         Assert.Equal(default(int), o);
     }
 }

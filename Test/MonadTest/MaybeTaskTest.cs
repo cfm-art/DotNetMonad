@@ -1,7 +1,7 @@
 using System;
+using System.Threading.Tasks;
 using Xunit;
 using CfmArt.Functional;
-using System.Threading.Tasks;
 
 namespace MonadTest
 {
@@ -33,30 +33,30 @@ namespace MonadTest
         }
 
         [Fact]
-        public void Test_Awaitor1()
+        public async Task Test_Awaitor1()
         {
             // 単一Task
             var state = MaybeTask.From(DummyTask(10));
-            var result = state.Awaitor.Result;
+            var result = await state.Awaitor;
             Assert.True(result.HasValue);
             Assert.Equal(10, Polluter.Pollute(result));
         }
 
         [Fact]
-        public void Test_Awaitor2()
+        public async Task Test_Awaitor2()
         {
             // 2つのTaskを直列化
             var state = MaybeTask
                             .From(DummyTask(10))
                             .Map(DummyTask(15));
-            var result = state.Awaitor.Result;
+            var result = await state.Awaitor;
             Assert.True(result.HasValue);
             Assert.Equal(10, Polluter.Pollute(result).Item1);
             Assert.Equal(15, Polluter.Pollute(result).Item2);
         }
 
         [Fact]
-        public void Test_Awaitor3()
+        public async Task Test_Awaitor3()
         {
             // 3つのTaskを直列化。
             // 結果はTuple<Tuple<1, 2>, 3>
@@ -64,7 +64,7 @@ namespace MonadTest
                             .From(DummyTask(10))
                             .Map(DummyTask(15))
                             .Map(DummyTask(20));
-            var result = state.Awaitor.Result;
+            var result = await state.Awaitor;
             Assert.True(result.HasValue);
             Assert.Equal(10, Polluter.Pollute(result).Item1.Item1);
             Assert.Equal(15, Polluter.Pollute(result).Item1.Item2);
@@ -72,7 +72,7 @@ namespace MonadTest
         }
 
         [Fact]
-        public void Test_Awaitor3_Flat()
+        public async Task Test_Awaitor3_Flat()
         {
             // 3つのTaskを直列化
             // 結果は自身で定義する。
@@ -80,7 +80,7 @@ namespace MonadTest
                             .From(DummyTask(10))
                             .Map(async prev => (await DummyTask(15)).Map(next => (prev, next)))
                             .Map(async prev => (await DummyTask(20)).Map(next => (prev.Item1, prev.Item2, next)));
-            var result = state.Awaitor.Result;
+            var result = await state.Awaitor;
             Assert.True(result.HasValue);
             Assert.Equal(10, Polluter.Pollute(result).Item1);
             Assert.Equal(15, Polluter.Pollute(result).Item2);
@@ -88,7 +88,7 @@ namespace MonadTest
         }
 
         [Fact]
-        public void Test_Awaitor3_Flat2()
+        public async Task Test_Awaitor3_Flat2()
         {
             // 3つのTaskを直列化
             // 結果は自身で定義する。
@@ -98,7 +98,7 @@ namespace MonadTest
                             .From(DummyTask(10))
                             .Map(prev => DummyTask(15), (prev, next) => Optional.Just((prev, next)))
                             .Map(prev => DummyTask(20), (prev, next) => Optional.Just((prev.Item1, prev.Item2, next)));
-            var result = state.Awaitor.Result;
+            var result = await state.Awaitor;
             Assert.True(result.HasValue);
             Assert.Equal(10, Polluter.Pollute(result).Item1);
             Assert.Equal(15, Polluter.Pollute(result).Item2);
@@ -106,29 +106,29 @@ namespace MonadTest
         }
 
         [Fact]
-        public void Test_Nothing()
+        public async Task Test_Nothing()
         {
             // Nothingを返すTaskはNothingになる
             var state = MaybeTask
                             .From(NothingTask());
-            var result = state.Awaitor.Result;
+            var result = await state.Awaitor;
             Assert.False(result.HasValue);
         }
 
         [Fact]
-        public void Test_Nothing2()
+        public async Task  Test_Nothing2()
         {
             // NothingをかえすTaskがある場合はNothingになる。
             var state = MaybeTask
                             .From(DummyTask(10))
                             .Map(NothingTask());
-            var result = state.Awaitor.Result;
+            var result = await state.Awaitor;
             Assert.False(result.HasValue);
         }
 
 
         [Fact]
-        public void Test_Nothing3()
+        public async Task  Test_Nothing3()
         {
             bool called1 = false;
             bool called2 = false;
@@ -140,14 +140,14 @@ namespace MonadTest
                             .Map(prev => CallbackTask(() => {called1 = true; return 1;}))
                             .Map(NothingTask())
                             .Map(prev => CallbackTask(() => {called2 = true; return 1;}));
-            var result = state.Awaitor.Result;
+            var result = await state.Awaitor;
             Assert.False(result.HasValue);
             Assert.True(called1);
             Assert.False(called2);
         }
 
         [Fact]
-        public void Test_MonadLaw()
+        public async Task Test_MonadLaw()
         {
             // return x >>= f == f x
             // m >>= return == m
@@ -157,13 +157,13 @@ namespace MonadTest
                 Func<int, MaybeTask<int>> func = i => MaybeTask.Return(DummyTask(i));
                 var result1 = func(10);
                 var result2 = MaybeTask.Return(DummyTask(10)).Bind(func);
-                Assert.Equal(result1.Awaitor.Result, result2.Awaitor.Result);
+                Assert.Equal(await result1.Awaitor, await result2.Awaitor);
             }
 
             {   // m >>= return == m
                 var result1 = MaybeTask.Return(DummyTask(10));
                 var result2 = result1.Bind(i => MaybeTask.Return(DummyTask(i)));
-                Assert.Equal(result1.Awaitor.Result, result2.Awaitor.Result);
+                Assert.Equal(await result1.Awaitor, await result2.Awaitor);
             }
 
             {   // (m >>= f) >>= g == m >>= (\x -> f x >>= g)
@@ -173,7 +173,7 @@ namespace MonadTest
 
                 var result1 = m.Bind(f).Bind(g);
                 var result2 = m.Bind(i => f(i).Bind(g));
-                Assert.Equal(result1.Awaitor.Result, result2.Awaitor.Result);
+                Assert.Equal(await result1.Awaitor, await result2.Awaitor);
             }
         }        
     }
